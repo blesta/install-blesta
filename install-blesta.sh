@@ -415,6 +415,20 @@ su - blesta -c "cd /home/blesta/public_html/; /usr/bin/php82 /home/blesta/public
 echo "Setting Blesta temp directory to /home/blesta/tmp/..."
 mysql -u root -p"$mysqlrootpass" blesta -e "UPDATE settings SET value='/home/blesta/tmp/' WHERE \`key\`='temp_dir';"
 
+# Clear caches populated during install: the CLI installer runs with Redis
+# caching already enabled, so pre-install state (settings, company/plugin
+# data) can persist into the first web request and re-show the installer
+# screens. A fresh install has nothing worth keeping, so wipe everything:
+# Blesta's file cache, Redis/Valkey, and opcache (via FPM restart).
+echo "Clearing installation caches..."
+rm -rf /home/blesta/public_html/cache/*
+if [ "$cache_service" = "valkey" ]; then
+    valkey-cli flushall
+else
+    redis-cli flushall
+fi
+systemctl restart php82-php-fpm
+
 echo "Creating a cron job"
 # * * * * * /usr/bin/php82 -q /home/blesta/public_html/index.php cron > /dev/null 2>&1
 echo "* * * * * /usr/bin/php82 -q /home/blesta/public_html/index.php cron > /dev/null 2>&1" | sudo -u blesta crontab -
