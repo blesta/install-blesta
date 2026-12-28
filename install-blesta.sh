@@ -8,6 +8,10 @@
 # running half-way.
 main() {
 
+# PHP version to install, as used in Remi's package names and paths (83 = PHP 8.3).
+# Every PHP package, path and service name below is derived from this.
+PHP_VER=83
+
 # When piped (curl | bash), stdin is the script itself — reattach to the
 # terminal so interactive prompts work instead of hitting EOF and looping.
 if [ ! -t 0 ]; then
@@ -233,7 +237,7 @@ cat << EOF > /etc/httpd/conf.d/blesta.conf
     DocumentRoot /home/blesta/public_html
 
     <FilesMatch \.php$>
-        SetHandler "proxy:unix:/var/opt/remi/php82/run/php-fpm/www.sock|fcgi://localhost/"
+        SetHandler "proxy:unix:/var/opt/remi/php${PHP_VER}/run/php-fpm/www.sock|fcgi://localhost/"
     </FilesMatch>
 
     <Directory /home/blesta/public_html>
@@ -270,17 +274,17 @@ fi
 systemctl enable "$cache_service"
 systemctl start "$cache_service"
 
-# Install PHP 8.2
+# Install PHP (version set by PHP_VER at the top of this script)
 . /etc/os-release && dnf -y install https://rpms.remirepo.net/enterprise/remi-release-$(rpm -E %$ID).rpm && dnf clean all
-dnf install php82-php-{cli,pdo,fpm,zip,gd,xml,mysqlnd,opcache,mbstring,bcmath,pear,gmp,intl,imap,pecl-mailparse,ioncube-loader,soap,pecl-redis6} -y
+dnf install php${PHP_VER}-php-{cli,pdo,fpm,zip,gd,xml,mysqlnd,opcache,mbstring,bcmath,pear,gmp,intl,imap,pecl-mailparse,ioncube-loader,soap,pecl-redis6} -y
 
 # Provide a bare `php` on PATH. Blesta's background upgrader falls back to
 # `php` when PHP_BINARY is the FPM binary; the SCL install only provides
-# /usr/bin/php82, so without this symlink the background upgrade cannot start.
-ln -sf /usr/bin/php82 /usr/local/bin/php
+# /usr/bin/php${PHP_VER}, so without this symlink the background upgrade cannot start.
+ln -sf /usr/bin/php${PHP_VER} /usr/local/bin/php
 
 # Update php.ini
-export PHP_INI_PATH=/etc/opt/remi/php82/php.ini
+export PHP_INI_PATH=/etc/opt/remi/php${PHP_VER}/php.ini
 sed -i 's/memory_limit = 128M/memory_limit = 512M/' $PHP_INI_PATH
 sed -i 's/max_execution_time = 30/max_execution_time = 120/' $PHP_INI_PATH
 sed -i 's/;max_input_vars = 1000/max_input_vars = 8000/' $PHP_INI_PATH
@@ -290,7 +294,7 @@ sed -i 's/post_max_size = 8M/post_max_size = 100M/' $PHP_INI_PATH
 sed -i 's/register_argc_argv = Off/register_argc_argv = On/' $PHP_INI_PATH
 
 # Update www.conf
-export PHP_WWW_PATH=/etc/opt/remi/php82/php-fpm.d/www.conf
+export PHP_WWW_PATH=/etc/opt/remi/php${PHP_VER}/php-fpm.d/www.conf
 sed -i 's/user = apache/user = blesta/' $PHP_WWW_PATH
 sed -i 's/group = apache/group = blesta/' $PHP_WWW_PATH
 sed -i 's/listen.acl_users = apache/;listen.acl_users = apache/' $PHP_WWW_PATH
@@ -310,10 +314,10 @@ sed -i 's/Group apache/Group blesta/' $HTTP_CFG_PATH
 
 systemctl enable httpd
 systemctl enable mariadb
-systemctl enable php82-php-fpm
+systemctl enable php${PHP_VER}-php-fpm
 systemctl start httpd
 systemctl start mariadb
-systemctl restart php82-php-fpm
+systemctl restart php${PHP_VER}-php-fpm
 
 # Obtain Let's Encrypt certificate
 echo "Obtaining Let's Encrypt certificate for $hostname..."
@@ -395,9 +399,9 @@ fi
 blestaadminpass=`< /dev/urandom tr -dc A-Za-z0-9 | head -c8`
 
 # Command
-# /usr/bin/php82 /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot "/home/blesta/public_html/" -domain $domain -licensekey $license_key -firstname $first_name -lastname $last_name -email $email_address -username admin -password $blestaadminpass
+# /usr/bin/php${PHP_VER} /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot "/home/blesta/public_html/" -domain $domain -licensekey $license_key -firstname $first_name -lastname $last_name -email $email_address -username admin -password $blestaadminpass
 echo "Installing Blesta"
-#su - blesta -c "cd /home/blesta/public_html/; /usr/bin/php82 /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot "/home/blesta/public_html/" -domain $domain -licensekey $license_key -firstname $first_name -lastname $last_name -email $email_address -username admin -password $blestaadminpass"
+#su - blesta -c "cd /home/blesta/public_html/; /usr/bin/php${PHP_VER} /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot "/home/blesta/public_html/" -domain $domain -licensekey $license_key -firstname $first_name -lastname $last_name -email $email_address -username admin -password $blestaadminpass"
 
 # Check if license key length is at least 20 characters
 if [ ${#license_key} -ge 20 ]; then
@@ -407,7 +411,7 @@ else
 fi
 
 # Execute the installation command with or without license key option
-su - blesta -c "cd /home/blesta/public_html/; /usr/bin/php82 /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot /home/blesta/public_html/ -domain $hostname $license_key_option -firstname \"$first_name\" -lastname \"$last_name\" -email $email_address -username admin -password $blestaadminpass"
+su - blesta -c "cd /home/blesta/public_html/; /usr/bin/php${PHP_VER} /home/blesta/public_html/index.php install -dbhost localhost -dbport 3306 -dbname blesta -dbuser blesta -dbpass $mysqlblestapass -hostname $hostname -docroot /home/blesta/public_html/ -domain $hostname $license_key_option -firstname \"$first_name\" -lastname \"$last_name\" -email $email_address -username admin -password $blestaadminpass"
 
 # Point Blesta's temp_dir outside systemd PrivateTmp. php-fpm runs with
 # PrivateTmp=true, so /tmp is a private namespace: upgrade artifacts written
@@ -427,11 +431,11 @@ if [ "$cache_service" = "valkey" ]; then
 else
     redis-cli flushall
 fi
-systemctl restart php82-php-fpm
+systemctl restart php${PHP_VER}-php-fpm
 
 echo "Creating a cron job"
-# * * * * * /usr/bin/php82 -q /home/blesta/public_html/index.php cron > /dev/null 2>&1
-echo "* * * * * /usr/bin/php82 -q /home/blesta/public_html/index.php cron > /dev/null 2>&1" | sudo -u blesta crontab -
+# * * * * * /usr/bin/php${PHP_VER} -q /home/blesta/public_html/index.php cron > /dev/null 2>&1
+echo "* * * * * /usr/bin/php${PHP_VER} -q /home/blesta/public_html/index.php cron > /dev/null 2>&1" | sudo -u blesta crontab -
 
 
 ## Output admin user and password and URL
